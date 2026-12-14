@@ -1,0 +1,85 @@
+# Швидка наскрізна перевірка працездатності конвеєра (кілька хвилин).
+#
+# Профіль задає лише відхилення від компонентів. До переходу на композицію це
+# був повний дублікат default.yaml на 150 рядків (файли smoke.yaml і
+# smoke2.yaml, що відрізнялися кількома числами).
+extends:
+  - ../components/base.yaml
+  - ../components/data.yaml
+  - ../components/noise.yaml
+  - ../components/ensemble.yaml
+  - ../components/meta.yaml
+  - ../components/diagnose.yaml
+  - ../components/conformal.yaml
+
+# спільні вхідні шари, власні вихідні (ADR-0001)
+paths:
+  experiments: data/smoke/experiments
+  model_input: data/smoke/05_model_input
+  models: data/smoke/06_models
+  reporting: data/smoke/07_reporting
+  datasets: data/smoke/08_datasets
+  runs: data/smoke/09_runs
+
+data:
+  base_datasets: [dilirank, liew, dilist]
+  max_n: 150
+  n_scaffold_folds: 3
+  ecfp:
+    n_bits: 1024
+  descriptors:
+    names: [MolWt, MolLogP, NumHDonors, NumHAcceptors, TPSA, NumRotatableBonds, RingCount]
+  chemberta:
+    max_len: 128
+    batch_size: 32
+
+noise:
+  levels: [0.05, 0.15, 0.25, 0.35]
+  types: [SYM, ASYM, STRUCT]
+  repeats: 1
+  # Порядок сітки не перемішується: для перевірки працездатності важлива
+  # повторюваність послідовності, а не збалансованість часткового покриття.
+  shuffle_grid: false
+  asym:
+    kappa_choices: [3]
+
+ensemble:
+  n_folds: 3
+  rf:
+    n_estimators: 50
+  xgb:
+    n_estimators: 60
+    max_depth: 4
+    learning_rate: 0.15
+  knn:
+    k: 5
+  dmpnn:
+    hidden: 48
+    epochs: 6
+    lr: 0.002
+  chemberta_head:
+    hidden: 48
+    epochs: 8
+    lr: 0.003
+    batch_size: 32
+  calibration_bins: 5
+  knn_consistency_k: 8
+
+meta:
+  lgbm:
+    n_estimators: 100
+    learning_rate: 0.1
+    num_leaves: 7
+    min_child_samples: 5
+  qrf:
+    n_estimators: 100
+    min_samples_leaf: 3
+  mlp:
+    hidden: [32]
+    epochs: 150
+    lr: 0.005
+
+diagnose:
+  permutations: 300
+  two_stage:
+    max_iter: 2

@@ -1,0 +1,24 @@
+# Дослідження збіжності двоетапної процедури: багато ітерацій, жорсткий допуск.
+#
+# Застереження: профіль використовує склад базових наборів, що існував ДО
+# зведення клінічного корпусу (ADR-0006) — окремі набори замість каркасних
+# шардів. Лишено незмінним, щоб уже проведене дослідження відтворювалося.
+extends:
+  - ./default.yaml
+
+paths:
+  reporting: data/convergence
+
+data:
+  base_datasets: [dilirank, dilirank2, dilist, liew, tox21_srmmp]
+
+noise:
+  levels: [0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2, 0.28, 0.36, 0.45]
+  types: [SYM, ASYM, STRUCT]
+  repeats: 2
+  shuffle_grid: false
+
+diagnose:
+  two_stage:
+    max_iter: 20
+    tol: 0.0005

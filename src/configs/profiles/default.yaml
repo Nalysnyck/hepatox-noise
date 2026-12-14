@@ -1,0 +1,13 @@
+# Повний експеримент (п. 2.4.2: повний перелік гіперпараметрів та зерен).
+#
+# Профіль не містить власних значень: він лише оголошує склад компонентів.
+# Будь-яка зміна гіперпараметра робиться в одному компоненті й діє на всі
+# профілі, що його успадковують.
+extends:
+  - ../components/base.yaml
+  - ../components/data.yaml
+  - ../components/noise.yaml
+  - ../components/ensemble.yaml
+  - ../components/meta.yaml
+  - ../components/diagnose.yaml
+  - ../components/conformal.yaml

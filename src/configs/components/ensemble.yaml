@@ -1,0 +1,42 @@
+# Ensemble Layer: п'ять базових моделей нижнього рівня (п. 2.2.1).
+ensemble:
+  n_folds: 5
+  rf:
+    n_estimators: 300
+    min_samples_leaf: 2
+    max_features: sqrt
+  xgb:
+    n_estimators: 400
+    max_depth: 6
+    learning_rate: 0.1
+    subsample: 0.9
+    colsample_bytree: 0.6
+    reg_lambda: 1.0
+  knn:
+    k: 7
+  dmpnn:
+    hidden: 128
+    depth: 3
+    epochs: 40
+    lr: 0.001
+    batch_size: 50
+    dropout: 0.1
+  chemberta_head:
+    hidden: 128
+    epochs: 40
+    lr: 0.001
+    batch_size: 64
+    dropout: 0.1
+  chemberta:
+    # Режим трансформера (п. 2.2.1). finetune: true — донавчання тіла моделі
+    # точно за проєктом; false — заморожений кодувальник + легка голова.
+    # За замовчуванням false: повний перебір сітки з донавчанням на CPU
+    # недосяжний. Порівняння режимів — команда `chemberta-ablation`.
+    finetune: false
+    epochs: 6
+    lr: 0.00002
+    batch_size: 16
+    unfreeze_last: 4           # 0 — донавчати всі шари кодувальника
+    eval_batch_size: 64
+  calibration_bins: 10
+  knn_consistency_k: 10        # для шостого блоку ознак (просторова узгодженість)

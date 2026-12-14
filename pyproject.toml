@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hepatox-noise"
+version = "1.0.0"
+description = "Діагностика рівня та типу шуму розмітки в наборах даних гепатотоксичності за поведінкою ансамблю моделей"
+requires-python = ">=3.11,<3.13"
+
+# Єдине джерело залежностей. Закріплені версії середовища — у
+# requirements.lock.txt, який генерується з цього переліку (`make lock`).
+dependencies = [
+    # --- обчислення та дані ---
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=16",            # parquet через pandas (неявна залежність)
+    "scipy>=1.13",
+
+    # --- хімія ---
+    "rdkit>=2024.3",
+
+    # --- моделі ---
+    "scikit-learn>=1.5",
+    "xgboost>=2.1",
+    "lightgbm>=4.5",
+    "quantile-forest>=1.3",
+    "torch>=2.4",
+    "transformers>=4.44",
+    "shap>=0.46",
+
+    # --- базові методи для порівняння (п. 4.4.1) ---
+    # Cleanlab - промислове рішення того самого призначення, з яким
+    # порівнюється метод роботи. Без нього `hepatox baselines` не
+    # запускається, а твердження «удвічі менша похибка» перевірити
+    # неможливо, тому це залежність, а не засіб розробника.
+    "cleanlab>=2.7",
+
+    # --- конфігурація та серіалізація ---
+    "pyyaml>=6.0",
+    "joblib>=1.4",
+
+    # --- звіти ---
+    "matplotlib>=3.9",
+    "tabulate>=0.9",          # потрібен pandas.DataFrame.to_markdown у reporting
+
+    # --- читання первинних джерел ---
+    "openpyxl>=3.1",          # .xlsx: DILIrank, DILIst, LiverTox masterlist
+    "xlrd>=2.0",              # .xls: таблиці Liew 2011
+
+    # --- веб-система ---
+    # Відсутність цих чотирьох пакетів у залежностях робила проєкт
+    # невідтворюваним: api/server.py їх імпортує, а встановлені вони були
+    # лише вручну. python-multipart обов'язковий для UploadFile/Form —
+    # без нього завантаження файлу падає на фрейморку, а не на валідації.
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.9",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+hepatox = "hepatox_noise.cli:main"
+hepatox-noise = "hepatox_noise.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+# Перелік явний: у src/ лежать також configs/ і tests/, які пакетами не є.
+include = ["hepatox_noise*", "webapp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+pythonpath = ["src"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]

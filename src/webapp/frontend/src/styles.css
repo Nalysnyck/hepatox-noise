@@ -1,0 +1,799 @@
+/* Оформлення веб-системи діагностики шуму розмітки.
+   Кольори даних — та сама валідована палітра, що в дослідницькому інтерфейсі
+   (dataviz/references/palette.md), застосована без змін разом з її поверхнями,
+   тому результати перевірки контрасту та розрізненності для людей з
+   порушеннями кольоросприйняття лишаються чинними.
+
+   Тема одна — світла. Перемикач прибрано на прохання: дві теми означали б
+   дві палітри, які треба перевіряти на контраст окремо, а користь від
+   вибору тут нульова. */
+
+:root {
+  color-scheme: light;
+
+  --plane: #f9f9f7;
+  --surface: #ffffff;
+  --surface-2: #f3f2ee;
+  --surface-3: #eceae4;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-muted: #6f6e6a;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.12);
+  --border-strong: rgba(11, 11, 11, 0.22);
+
+  --s1: #2a78d6;
+  --s2: #d95926;
+  --s3: #199e70;
+  --s4: #c98500;
+  --s5: #d55181;
+  --s6: #008300;
+  --s7: #4a3aa7;
+  --s8: #d03b3b;
+
+  --good: #0a8a0a;
+  --warning: #b07a00;
+  --serious: #c2561f;
+  --critical: #c2302f;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  --tabbar-h: 54px;
+  --panel-w: 440px;
+}
+
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+/* Прокручується лише вміст вкладки. Без цього сторінка отримувала другу,
+   зовнішню смугу прокрутки поряд із власною смугою вмісту. */
+html, body { overflow: hidden; }
+
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.25; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.18rem; }
+h3 { font-size: 1rem; }
+h4 { font-size: 0.9rem; color: var(--ink-2); font-weight: 600; }
+p { margin: 0 0 0.7em; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+a { color: var(--s1); }
+
+/* ------------------------------------------------------------- каркас */
+
+.app { display: flex; flex-direction: column; height: 100%; }
+
+.tabbar {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: var(--tabbar-h);
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.tabbar .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 20px;
+  margin-right: 6px;
+  border-right: 1px solid var(--border);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tabbar .brand small { color: var(--ink-muted); font-weight: 400; }
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tab:hover { color: var(--ink); background: var(--surface-2); }
+.tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--s1);
+}
+.tab .num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 0.3em;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+}
+.tab[aria-selected='true'] .num { background: var(--s1); color: #fff; }
+
+.tabbar .spacer { flex: 1; }
+.tabbar .tools { display: flex; align-items: center; gap: 10px; }
+
+.main { flex: 1; min-height: 0; display: flex; }
+.content { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden;
+           padding: 20px 22px 48px; }
+/* Обмежується ширина рядка тексту, а не самої області прокрутки: інакше
+   смуга прокрутки опинялася б посеред вікна, а праворуч від неї лишалася б
+   порожня смуга. */
+.content.narrow > * { max-width: 1180px; margin-inline: auto; }
+
+/* ------------------------------------------------------------ елементи */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.card > h2, .card > h3 { margin-bottom: 10px; }
+.card .hint { color: var(--ink-2); font-size: 0.92em; }
+
+.grid { display: grid; gap: 16px; }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+.grid.three { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row.tight { gap: 6px; }
+
+/* -------------------------------------------------- додаткові елементи */
+
+.lead { color: var(--ink-2); max-width: 70ch; margin-bottom: 16px; }
+
+ul.tight { margin: 0 0 0.7em; padding-left: 1.15em; }
+ul.tight li { margin-bottom: 2px; }
+
+td.right, th.right { text-align: right; white-space: nowrap; }
+td.right button + button { margin-left: 6px; }
+
+button.small, .btn.small { padding: 3px 10px; font-size: 0.85em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chips code {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-size: 0.82em;
+}
+
+/* Вибір ролі набору. Виглядає як дві картки, а не два перемикачі, бо
+   різниця між ними — не дрібна настройка, а два різні сценарії. */
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.role {
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.role.on { border-color: var(--s1); background: var(--surface); outline: 1px solid var(--s1); }
+.role input { position: absolute; opacity: 0; pointer-events: none; }
+.role .t { font-weight: 600; }
+.role .d { color: var(--ink-2); font-size: 0.85em; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+button, .btn {
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--surface-3); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--s1); border-color: transparent; color: #fff; }
+button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+button.danger { border-color: var(--critical); color: var(--critical); }
+button.ghost { background: none; border-color: transparent; color: var(--ink-2); }
+button.ghost:hover { color: var(--ink); background: var(--surface-2); }
+
+input[type='text'], input[type='search'], select {
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+label.field { display: grid; gap: 5px; font-size: 0.92em; color: var(--ink-2); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: 0.82em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pill.ok { border-color: var(--good); color: var(--good); }
+.pill.warn { border-color: var(--warning); color: var(--warning); }
+.pill.bad { border-color: var(--critical); color: var(--critical); }
+.pill.run { border-color: var(--s1); color: var(--s1); }
+
+.note {
+  padding: 10px 13px;
+  border-left: 3px solid var(--axis);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.92em;
+  margin-bottom: 10px;
+}
+.note.ok { border-left-color: var(--good); }
+.note.warn { border-left-color: var(--warning); }
+.note.bad { border-left-color: var(--critical); color: var(--ink); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+tbody tr:hover { background: var(--surface-2); }
+tbody tr.selected { background: var(--surface-3); }
+.scroll { max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+.metric { display: grid; gap: 2px; }
+.metric .label { color: var(--ink-2); font-size: 0.85em; }
+.metric .value { font-size: 1.5rem; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.metric .sub { color: var(--ink-muted); font-size: 0.82em; font-variant-numeric: tabular-nums; }
+
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--s1); transition: width 0.25s; }
+
+.empty { padding: 36px 20px; text-align: center; color: var(--ink-muted); }
+
+/* ------------------------------------------------- послідовність кроків */
+
+.flow { display: grid; gap: 14px; }
+.flow-group > h4 { margin-bottom: 8px; }
+.flow-steps { display: grid; gap: 8px; }
+
+.step {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 11px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--axis);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+  width: 100%;
+}
+.step.waiting { opacity: 0.62; }
+.step.running { border-left-color: var(--s1); background: var(--surface-2); }
+.step.done { border-left-color: var(--good); }
+.step.skipped { border-left-color: var(--s7); }
+.step.failed { border-left-color: var(--critical); }
+.step .mark {
+  display: grid;
+  place-items: center;
+  width: 26px; height: 26px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+.step.running .mark { background: var(--s1); color: #fff; }
+.step.done .mark { background: var(--good); color: #fff; }
+.step.failed .mark { background: var(--critical); color: #fff; }
+/* Вміст кроку — span-и всередині кнопки: без display:block рядки
+   злипалися б в один, а вертикальні відступи не діяли б зовсім. */
+.step > span:nth-child(2) { display: block; min-width: 0; }
+.step .title { display: block; font-weight: 600; }
+.step .desc { display: block; color: var(--ink-2); font-size: 0.9em; margin-top: 2px; }
+.step .io { display: block; color: var(--ink-muted); font-size: 0.82em; font-family: var(--mono); margin-top: 4px; }
+.step .side { color: var(--ink-muted); font-size: 0.85em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ------------------------------------------------------- схема моделі */
+
+/* Сітка схеми. Джерело ознак і його стрілка стоять в одному рядку, тому
+   видно, що саме стрілка несе; верхній рівень займає один блок на всю
+   висоту, бо вектор подається цілим, а не частинами. */
+.graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 10px;
+  align-items: stretch;
+}
+.graph > h4 { margin-bottom: 2px; align-self: end; }
+.graph-cell { display: flex; }
+.graph-cell > .node { align-content: center; }
+
+.node {
+  width: 100%;
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  text-align: left;
+  cursor: pointer;
+}
+.node:hover { background: var(--surface-3); }
+.node[aria-pressed='true'] { outline: 2px solid var(--s1); outline-offset: -1px; }
+.node .name { font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.node .meta { color: var(--ink-2); font-size: 0.85em; }
+.node .count { color: var(--ink-muted); font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.node .swatch { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+.node.meta-node { background: var(--surface); }
+.node.meta-node[data-chosen='true'] { border-color: var(--s3); }
+
+/* Назва класу, що навчається. Моноширинний шрифт тут несе зміст: це
+   ідентифікатор із бібліотеки, а не формулювання, тож він має читатися як код
+   і не зливатися з описом задачі поряд. */
+.node .impl code {
+  font-size: 0.78em;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: 3px;
+  padding: 1px 4px;
+  word-break: break-word;
+}
+.panel .impl-line code { font-size: 0.85em; word-break: break-word; }
+
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.82em;
+  cursor: pointer;
+}
+.arrow:hover { color: var(--ink); }
+.arrow:hover .glyph, .arrow[aria-pressed='true'] .glyph { color: var(--s1); }
+.arrow[aria-pressed='true'] { color: var(--ink); font-weight: 600; }
+.arrow[aria-pressed='true'] .n {
+  background: var(--s1); color: #fff; border-radius: 999px; padding: 1px 7px;
+}
+.arrow .glyph { font-family: var(--mono); letter-spacing: -2px; color: var(--axis); }
+.arrow .n {
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+/* Верхній рівень — одна ціль для всіх стрілок. */
+.upper {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.upper .vector {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border-strong);
+}
+.upper .vector .big {
+  font-size: 1.9rem; font-weight: 600; line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------- бічна панель */
+
+.panel {
+  flex: 0 0 var(--panel-w);
+  max-width: 94vw;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  overflow: auto;
+  padding: 16px 18px 40px;
+}
+.panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.panel header h3 { margin-bottom: 2px; }
+.panel header .sub { color: var(--ink-2); font-size: 0.88em; }
+
+.featurelist { display: grid; gap: 1px; }
+.feature {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 0.84em;
+}
+.feature:nth-child(odd) { background: var(--surface-2); }
+.feature .q { color: var(--ink-muted); font-family: var(--sans); font-size: 0.95em; }
+
+/* ------------------------------------------------------------ журнал */
+
+.log { max-height: 320px; overflow: auto; display: grid; gap: 1px; }
+.log .line {
+  display: grid;
+  grid-template-columns: 62px 112px 1fr;
+  gap: 8px;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 0.82em;
+  border-radius: 3px;
+}
+.log .line:nth-child(odd) { background: var(--surface-2); }
+.log .line .t { color: var(--ink-muted); }
+.log .line .k { color: var(--s7); }
+.log .line.fail .k, .log .line.fail .m { color: var(--critical); }
+
+/* ----------------------------------------------------------- дрібниці */
+
+.drop {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 30px 20px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  text-align: center;
+  cursor: pointer;
+}
+.drop.over { border-color: var(--s1); color: var(--ink); }
+.drop strong { color: var(--ink); }
+
+.frame { width: 100%; height: calc(100vh - var(--tabbar-h) - 2px); border: 0; display: block; }
+
+.sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (max-width: 1000px) {
+  .graph { grid-template-columns: 1fr; }
+  .arrows { padding-top: 0; }
+  .panel { position: fixed; right: 0; top: var(--tabbar-h); bottom: 0; z-index: 20;
+           box-shadow: -14px 0 34px rgba(0, 0, 0, 0.4); }
+}
+
+
+/* --------------------------------------------- підвкладки та методика */
+
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.subtabs button {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.9em;
+}
+.subtabs button:hover { background: var(--surface-2); color: var(--ink); }
+.subtabs button[aria-selected='true'] {
+  background: var(--s1); border-color: transparent; color: #fff; font-weight: 600;
+}
+
+/* Рух даних одним рядком: кроки читаються як послідовність, а не як перелік. */
+/* Нумерований перелік заходів: номер несе зміст (порядок застосування), тому
+   маркер лишається видимим, а не замінюється крапкою. */
+.steps { margin: 4px 0 0; padding-left: 20px; }
+.steps li { margin-bottom: 10px; line-height: 1.55; }
+.steps li:last-child { margin-bottom: 0; }
+.steps li b { font-weight: 600; }
+
+.steps-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.steps-flow > span {
+  padding: 5px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.86em;
+}
+.steps-flow > span + span::before {
+  content: '→';
+  margin-right: 9px;
+  color: var(--ink-muted);
+}
+
+.block-row {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.block-row:first-of-type { border-top: 0; }
+.block-row .n {
+  display: grid;
+  place-items: center;
+  width: 34px; height: 34px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-weight: 600;
+}
+
+
+/* ------------------------------------------- блоки «навчання» / «перевірка» */
+
+/* Два призначення даних — дві смуги на сторінці. Межа між ними має читатися
+   без зусиль: сплутати навчання з перевіркою коштує дорого. */
+.block {
+  margin-bottom: 30px;
+  padding-left: 16px;
+  border-left: 3px solid var(--border-strong);
+}
+.block-head {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.block-head h2 { margin: 0 0 3px; }
+.block-head .hint { margin: 0; max-width: 72ch; }
+.block-head .step-n {
+  display: grid;
+  place-items: center;
+  width: 30px; height: 30px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: var(--s1);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95em;
+}
+.block .card { margin-bottom: 10px; }
+.block .card h3 { margin: 0 0 4px; font-size: 1.02rem; }
+.block .card .between h3 { margin: 0; }
+
+/* -------------------------------------------------- поле назви набору */
+
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 14px;
+}
+.field.wide { flex: 1 1 320px; min-width: 260px; }
+.field .lbl {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-2);
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.field.wide input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 0.95em;
+}
+.field.wide input:focus {
+  border-color: var(--s1);
+  outline: 2px solid color-mix(in srgb, var(--s1) 22%, transparent);
+  outline-offset: 0;
+}
+.field.wide input:disabled { background: var(--surface-2); color: var(--ink-muted); }
+.field.wide input[aria-invalid='true'] { border-color: var(--bad); }
+.field .help {
+  display: block;
+  margin-top: 5px;
+  max-width: 48ch;
+  color: var(--ink-muted);
+  font-size: 0.82em;
+  line-height: 1.45;
+}
+.field .help.bad { color: var(--bad); }
+.name-row .acts { display: flex; gap: 8px; padding-top: 25px; }
+
+.drop.has { border-style: solid; background: var(--surface-2); }
+.bad-num { color: var(--bad); font-weight: 600; }
+
+/* ------------------------------------------------------------------ графіки
+
+   Кольори даних беруться зі слотів --s1..--s8, перевірених валідатором
+   палітри на контраст до поверхні й на розрізненність для трьох типів
+   порушень кольоросприйняття. Сітка й осі навмисно бліді: вони службові.
+   Підказка — єдиний шар поверх SVG, у координатах вікна. */
+
+.fig { margin: 0 0 22px; }
+.fig + .fig { padding-top: 18px; border-top: 1px solid var(--border); }
+.fig figcaption {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.fig-cap { font-weight: 600; font-size: 0.98rem; color: var(--ink); }
+.fig-src { font-size: 0.74em; color: var(--ink-muted); }
+.fig-hint {
+  margin: 0 0 12px; color: var(--ink-2); font-size: 0.88rem; line-height: 1.5;
+  max-width: 68ch;
+}
+.fig-body { position: relative; }
+.fig-sub { margin-bottom: 14px; }
+.fig-sub h5 {
+  margin: 0 0 6px; font-size: 0.82rem; font-weight: 600; color: var(--ink-2);
+  text-transform: lowercase; letter-spacing: 0.01em;
+}
+.fig-toggle { margin-top: 6px; }
+.fig-table { margin-top: 10px; max-height: 320px; }
+
+.fig-svg { position: relative; width: 100%; }
+.fig-svg svg {
+  width: 100%; max-width: 760px; height: auto; display: block; overflow: visible;
+}
+/* Матриця має бути завширшки зі свій вміст, інакше перший стовпець розтягує
+   таблицю на всю картку й між підписом і плитками зяє порожнє поле. */
+.fig-matrix { width: max-content; }
+.fig-grid { stroke: var(--grid); stroke-width: 1; }
+.fig-axis { stroke: var(--axis); stroke-width: 1; }
+.fig-tick { fill: var(--ink-muted); font-size: 11px; font-family: var(--sans); }
+.fig-axis-label { fill: var(--ink-2); font-size: 12px; font-family: var(--sans); }
+.fig-axis-caption {
+  margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-muted); text-align: center;
+}
+.fig-band { fill: var(--s1); opacity: 0.14; }
+.fig-target-line {
+  stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4;
+}
+.fig-target-band { fill: var(--ink-2); opacity: 0.09; }
+
+.legend {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none;
+  margin: 0 0 8px; padding: 0; font-size: 0.82rem; color: var(--ink-2);
+}
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+.fig-tip {
+  position: fixed; z-index: 40; transform: translate(12px, -50%);
+  display: flex; flex-direction: column; gap: 1px;
+  background: var(--ink); color: #fff; padding: 7px 10px;
+  border-radius: var(--radius-sm); font-size: 0.78rem; line-height: 1.45;
+  pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  max-width: 280px;
+}
+.fig-tip .k { font-weight: 600; }
+
+/* матриця */
+.fig-matrix-wrap { overflow-x: auto; }
+.fig-matrix { border-collapse: separate; border-spacing: 2px; }
+.fig-matrix th {
+  font-weight: 500; font-size: 0.74rem; color: var(--ink-2);
+  padding: 2px 6px; white-space: nowrap;
+}
+.fig-matrix thead th { vertical-align: bottom; height: 86px; }
+.fig-matrix thead th .rot {
+  display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg);
+}
+.fig-matrix tbody th { text-align: right; }
+.fig-matrix td { padding: 0; }
+.fig-cell {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%; min-width: 30px; min-height: 30px;
+  border-radius: 3px; font-size: 0.72rem; font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+.fig-matrix.tight .fig-cell { min-width: 20px; min-height: 20px; }
+.fig-matrix tr.axis td {
+  font-size: 0.64rem; color: var(--ink-muted); text-align: center;
+}
+
+/* горизонтальні стовпці */
+.fig-barsh .row {
+  display: grid; grid-template-columns: minmax(130px, 220px) 1fr 62px;
+  gap: 10px; align-items: center; margin-bottom: 5px;
+}
+.fig-barsh .lbl {
+  font-size: 0.74rem; color: var(--ink-2); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.fig-barsh.no-labels .row { grid-template-columns: 1fr 62px; }
+.fig-barsh .track {
+  background: var(--surface-2); border-radius: 4px; height: 16px;
+  position: relative;
+}
+.fig-barsh .mark {
+  position: absolute; top: -2px; bottom: -2px; width: 0;
+  border-left: 1px dashed var(--ink-2);
+}
+.fig-barsh .axis-note {
+  font-size: 0.72rem; color: var(--ink-2); margin-top: 6px;
+}
+.chart-pair { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+@media (max-width: 760px) { .chart-pair { grid-template-columns: 1fr; } }
+.fig-barsh .bar {
+  display: block; height: 100%; background: var(--s1); border-radius: 4px;
+  min-width: 2px;
+}
+.fig-barsh .val {
+  font-size: 0.76rem; text-align: right; color: var(--ink-2);
+  font-variant-numeric: tabular-nums; font-family: var(--mono);
+}
+
+/* точки з інтервалом */
+.fig-dots .row {
+  display: grid; grid-template-columns: minmax(120px, 180px) 1fr 62px;
+  gap: 10px; align-items: center; margin-bottom: 7px;
+}
+.fig-dots .lbl { font-size: 0.78rem; color: var(--ink-2); }
+.fig-dots .track {
+  position: relative; height: 18px; background: var(--surface-2);
+  border-radius: 4px;
+}
+.fig-dots .ci {
+  position: absolute; top: 7px; height: 4px; background: var(--s1);
+  opacity: 0.32; border-radius: 2px;
+}
+.fig-dots .dot {
+  position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 50%; background: var(--s1); border: 2px solid var(--surface);
+}
+.fig-dots .val {
+  font-size: 0.76rem; text-align: right; font-family: var(--mono);
+  color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+
+/* поверхня: малі кратні */
+.fig-panels { display: flex; flex-wrap: wrap; gap: 18px; }
+.fig-panels .panel h5 {
+  margin: 0 0 4px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2);
+}
+.fig-scale {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+  font-size: 0.74rem; color: var(--ink-muted);
+}
+.fig-scale .ramp {
+  width: 140px; height: 10px; border-radius: 3px;
+  background: linear-gradient(90deg, #eef5fe, #9dc8f7, #338ced, #1757ac, #0e3d7e);
+}
